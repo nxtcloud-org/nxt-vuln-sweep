@@ -1,4 +1,4 @@
-# nxt-vuln-sweep 호스트 수집기 (Windows). 공지와 무관하게 Java, MySQL, Oracle 계열, nginx 계열, PostgreSQL, Apache httpd, Node.js mongodb 패키지의 설치/실행 정보를 모은다.
+# nxt-vuln-sweep 호스트 수집기 (Windows). 공지와 무관하게 Java, MySQL, Oracle 계열, nginx 계열, PostgreSQL, Apache httpd, Node.js 앱 패키지(mongodb, vite)의 설치/실행 정보를 모은다.
 # 출력 형식은 _core/COLLECTORS.md 참고. 탐지 대상을 늘릴 때는 FIND 이름 목록과 README를 함께 고친다.
 # 읽기 전용: 레지스트리, 파일, 프로세스 조회와 버전 출력만 하고 아무것도 설치하거나 바꾸지 않는다.
 # 출력: 탭 구분 한 줄이 발견 항목 하나. 결과를 바로바로 출력하므로 시간 초과로 끊겨도 앞부분은 남는다. 마지막 줄이 END 이면 끝까지 실행된 것이다.
@@ -27,7 +27,7 @@ function NgxInfo($p) {
 
 # ---- META
 $os = Get-CimInstance Win32_OperatingSystem
-O 'META' 'collector' 'scan_windows.ps1 2026.11.4'
+O 'META' 'collector' 'scan_windows.ps1 2026.12.1'
 O 'META' 'host' $env:COMPUTERNAME
 O 'META' 'os' "$($os.Caption) $($os.Version)"
 O 'META' 'cpu' ((Get-CimInstance Win32_Processor | Select-Object -First 1).Name)
@@ -74,10 +74,36 @@ Get-Process -Name postgres, httpd | Where-Object { $_.Path } | Group-Object Path
   O 'SW' $key 'host' $_.Name ((Get-Item -LiteralPath $_.Name).VersionInfo.ProductVersion) "pid $pids" '' '' ''
 }
 # Node.js 프로세스의 작업 폴더를 알 수 없으므로 명령행의 스크립트 경로에서 위로 올라가며 node_modules\mongodb 를 찾는다
+# vite: 스크립트가 node_modules\vite\ 아래(npm의 vite.cmd가 node_modules\vite\bin\vite.js 를 실행)면 dev server 여부와 리스닝 주소를 남긴다
+#       vite-plus는 node_modules\vite 자리에 @voidzero-dev/vite-plus-core를 설치하므로 그때는 vite-plus 버전을 읽는다
 Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Select-Object -First 20 | ForEach-Object {
   $proc = $_
   if ("$($proc.CommandLine)" -match '(?i)node(\.exe)?"?\s+(?:--?\S+\s+)*"?([A-Za-z]:\\[^"]+?\.(?:c|m)?js)') {
-    $dir = Split-Path $Matches[2] -Parent
+    $script = [IO.Path]::GetFullPath($Matches[2])
+    if ($script -match '(?i)^(.*)\\node_modules\\vite\\') {
+      $nm = "$($Matches[1])\node_modules"
+      $vk = 'npm-vite'; $pj = Join-Path $nm 'vite\package.json'; $v = ''
+      if (Test-Path -LiteralPath $pj) { $j = (Get-Content -LiteralPath $pj -Raw) | ConvertFrom-Json; if ($j.name -eq 'vite') { $v = $j.version } }
+      if (-not $v) {
+        $vpj = if ($nm -match '(?i)\\node_modules\\vite-plus\\node_modules$') { Join-Path (Split-Path $nm -Parent) 'package.json' } else { Join-Path $nm 'vite-plus\package.json' }
+        if (Test-Path -LiteralPath $vpj) { $j = (Get-Content -LiteralPath $vpj -Raw) | ConvertFrom-Json; if ($j.name -eq 'vite-plus') { $vk = 'npm-vite-plus'; $pj = $vpj; $v = $j.version } }
+      }
+      $cl = " $($proc.CommandLine) "
+      $mode = if ($cl -match '\s(build|preview|optimize)\s') { $Matches[1] } else { 'dev' }
+      $ha = if ($cl -match '\s--host(=|\s)') { 1 } else { 0 }
+      $dev = if ($mode -eq 'dev') { 1 } else { 0 }
+      $lf = ''; $de = 'dev_exposed=0'
+      if (Get-Command Get-NetTCPConnection -ErrorAction SilentlyContinue) {
+        $ls = @(Get-NetTCPConnection -State Listen -OwningProcess $proc.ProcessId -ErrorAction SilentlyContinue)
+        $ex = @($ls | Where-Object { "$($_.LocalAddress)" -notmatch '^(127\.|::1$|::ffff:127\.)' }).Count -gt 0
+        $ports = ($ls | ForEach-Object { $_.LocalPort } | Sort-Object -Unique) -join ','
+        $lf = "listen=$([int]($ls.Count -gt 0)) exposed=$([int]$ex)"
+        if ($ports) { $lf = "$lf ports=$ports" }
+        if ($dev -and $ex) { $de = 'dev_exposed=1' }
+      } elseif ($dev) { $de = '' }   # 리스닝 주소를 읽을 수 없으면 조건 미확인
+      O 'SW' $vk 'host' $pj $v "pid $($proc.ProcessId)" '' '' ("$de vite_dev=$dev mode=$mode host_arg=$ha $lf".Trim())
+    }
+    $dir = Split-Path $script -Parent
     for ($i = 0; $i -lt 6 -and $dir; $i++) {
       $pj = Join-Path $dir 'node_modules\mongodb\package.json'
       if (Test-Path -LiteralPath $pj) {
@@ -89,6 +115,7 @@ Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Select-Object -First 2
     }
   }
 }
+
 
 # ---- SVC: Java, Tomcat, MySQL, Oracle 계열 서비스
 Get-CimInstance Win32_Service | Where-Object { $_.PathName -match 'java|jdk|jre|tomcat|mysql|oracle|weblogic|jboss|wildfly|elastic|jenkins|prunsrv|nginx|postgres|httpd|apache' } |
@@ -144,7 +171,7 @@ $skip = @('Windows', '$Recycle.Bin', 'System Volume Information', 'Recovery', 'P
 $cnt = 0
 foreach ($d in (Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3')) {
   foreach ($r in (Get-ChildItem -LiteralPath ($d.DeviceID + '\') -Directory -Force | Where-Object { $skip -notcontains $_.Name })) {
-    foreach ($f in (Get-ChildItem -LiteralPath $r.FullName -Recurse -File -Force -ErrorAction SilentlyContinue | Where-Object { $names -contains $_.Name -or $_.FullName -like '*\node_modules\mongodb\package.json' })) {
+    foreach ($f in (Get-ChildItem -LiteralPath $r.FullName -Recurse -File -Force -ErrorAction SilentlyContinue | Where-Object { $names -contains $_.Name -or $_.FullName -like '*\node_modules\mongodb\package.json' -or $_.FullName -like '*\node_modules\vite\package.json' -or $_.FullName -like '*\node_modules\vite-plus\package.json' })) {
       $cnt++
       if ($cnt -gt 80) { continue }
       $p = $f.FullName
@@ -162,7 +189,7 @@ foreach ($d in (Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3')) {
         if ($f.VersionInfo.ProductVersion) { O 'SW' $key 'host' $p $f.VersionInfo.ProductVersion '' '' '' '' }
       } elseif ($f.Name -eq 'package.json') {
         $j = (Get-Content -LiteralPath $p -Raw) | ConvertFrom-Json
-        if ($j.name -eq 'mongodb') { O 'SW' 'npm-mongodb' 'host' $p $j.version '' '' '' '' }
+        if ($j.name -in @('mongodb', 'vite', 'vite-plus') -and $f.Directory.Name -eq $j.name) { O 'SW' "npm-$($j.name)" 'host' $p $j.version '' '' '' '' }
       } else {
         O 'FILE' 'host' $p
       }

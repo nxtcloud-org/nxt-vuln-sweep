@@ -93,6 +93,11 @@ match = ["gitlab", "jenkins"]
 collector = []
 
 [[watch]]
+name = "Vite"
+match = ["vite"]
+collector = ["software.npm-vite", "software.npm-vite-plus"]   # 패키지 버전과 dev server 노출 여부(실행 중 프로세스의 리스닝 주소)
+
+[[watch]]
 name = "Spring"
 match = ["spring"]
 collector = []

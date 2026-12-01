@@ -81,7 +81,7 @@ version = "0.0.0-0.amzn2023.0.0"
 kind = "rpm"                                    # rpm | deb
 source = "ALAS2023-YYYY-NNNN (YYYY-MM-DD)"
 
-# ---------------- 범용 소프트웨어 (수집기 SW 레코드: postgresql, postgresql-client, httpd, npm-mongodb, linux-kernel)
+# ---------------- 범용 소프트웨어 (수집기 SW 레코드: postgresql, postgresql-client, httpd, npm-mongodb, npm-vite, npm-vite-plus, linux-kernel)
 # 설명은 _core/vsweep/software.py 첫머리. 공지와 무관한 제품 표는 지운다
 [software.httpd]
 label = "Apache httpd"

@@ -1,8 +1,8 @@
-"""범용 소프트웨어 판정: 수집기 SW 레코드(PostgreSQL, Apache httpd, Node.js mongodb 패키지, Linux 커널 등)를 기준표로 판정한다.
+"""범용 소프트웨어 판정: 수집기 SW 레코드(PostgreSQL, Apache httpd, Node.js 앱 패키지(mongodb, vite), Linux 커널 등)를 기준표로 판정한다.
 
 수집 레코드 (scan_linux.sh, scan_windows.ps1)
   SW <제품> <위치> <경로> <버전> <실행(pid N 또는 running)> <stale> <패키지> <플래그>
-  제품 키: postgresql, postgresql-client, httpd, npm-mongodb, linux-kernel (수집기가 아는 것만)
+  제품 키: postgresql, postgresql-client, httpd, npm-mongodb, npm-vite, npm-vite-plus, linux-kernel (수집기가 아는 것만)
   패키지: 컨테이너 안 패키지 버전('dpkg:1.2-1') 또는 수집기가 찾은 이 레코드의 호스트 패키지('rpm:kernel=5.14.0-570.el9').
           이름이 붙은 호스트 패키지는 PKG 레코드 대신 이 값으로 배포판 수정 여부를 본다(커널처럼 같은 이름이 여러 버전 설치되는 제품)
   플래그: 'plperl=1 dblink=0', 'mods=http2,md h2=1' 처럼 공백으로 구분한 키=값. mods 목록은 mod_<이름>=1 로 풀어서 쓴다.
@@ -202,7 +202,7 @@ def software_findings(rows, crit, add):
             continue
         if sw_cfg[key].get("merge_dir") and loc != "image":   # 같은 폴더의 도구(pg_dump, psql)는 한 줄로
             path = path.rsplit("/", 1)[0].rsplit("\\", 1)[0] + "/"
-        e = entries.setdefault((key, loc, path), {"ver": "", "pids": [], "stale": "", "cpkg": "", "flags": None, "installed": []})
+        e = entries.setdefault((key, loc, path), {"ver": "", "pids": [], "stale": "", "cpkg": "", "flags": None, "installed": [], "run_flags": False})
         e["ver"] = e["ver"] or ver
         if run:
             e["pids"].append(run)
@@ -213,7 +213,14 @@ def software_findings(rows, crit, add):
             e["installed"] = [x for x in inst.group(1).split(",") if x]
         fl = parse_flags(flags)
         if fl is not None:
-            e["flags"] = {**fl, **(e["flags"] or {})} if not run else {**(e["flags"] or {}), **fl}
+            old = e["flags"] or {}
+            if not run:   # 디스크 레코드의 플래그는 실행 중 레코드보다 우선하지 않는다
+                e["flags"] = {**fl, **old}
+            elif e["run_flags"]:   # 같은 경로의 실행 중 프로세스가 여럿이면 하나라도 조건에 해당하면 해당(vite dev와 preview를 함께 띄운 경우 등)
+                e["flags"] = {**old, **{k: v or old.get(k, False) for k, v in fl.items()}}
+            else:
+                e["flags"] = {**old, **fl}
+            e["run_flags"] = e["run_flags"] or bool(run)
     # 이미지 레이어는 경로가 레이어마다 달라서 (제품, 버전)별로 묶는다
     merged = OrderedDict()
     for (key, loc, path), e in entries.items():

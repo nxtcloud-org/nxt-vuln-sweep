@@ -1,5 +1,5 @@
 #!/bin/bash
-# nxt-vuln-sweep 호스트 수집기 (Linux). 공지와 무관하게 Java, MySQL, Oracle 계열, nginx 계열, PostgreSQL, Apache httpd, Node.js mongodb 패키지의 설치/실행 정보와
+# nxt-vuln-sweep 호스트 수집기 (Linux). 공지와 무관하게 Java, MySQL, Oracle 계열, nginx 계열, PostgreSQL, Apache httpd, Node.js 앱 패키지(mongodb, vite)의 설치/실행 정보와
 # 실행 중인 커널(패키지, NFS 서버 사용 여부)을 모은다.
 # 출력 형식은 _core/COLLECTORS.md 참고. 탐지 대상을 늘릴 때는 FIND 패턴과 README를 함께 고친다.
 # 읽기 전용: 패키지 목록, 파일, /proc 조회와 버전 출력(java -version 등)만 하고 아무것도 설치하거나 바꾸지 않는다.
@@ -89,15 +89,33 @@ ngx_ctr_pkg() {
   [ -n "$v" ] && printf 'apk:%s' "$v"
 }
 
-# ---- SW 도우미: PostgreSQL, Apache httpd, Node.js 앱의 mongodb 패키지 (레코드 SW, 형식은 COLLECTORS.md)
+# ---- SW 도우미: PostgreSQL, Apache httpd, Node.js 앱의 패키지(mongodb, vite, vite-plus) (레코드 SW, 형식은 COLLECTORS.md)
 # 버전은 바이너리 내장 문자열로 읽는다(실행하지 않음). 컨테이너 파일은 /proc/<pid>/root 를 앞에 붙여 읽는다
 sw_ver() {   # $1 제품, $2 파일
   case "$1" in
     postgresql) grep -aoE 'PostgreSQL [0-9]+(\.[0-9]+){0,2}(beta[0-9]+|rc[0-9]+)? (\([^)]{0,80}\) )?on ' "$2" 2>/dev/null | head -1 | awk '{print $2}' ;;
     postgresql-client) grep -aoE '(pg_dump|psql) \(PostgreSQL\) [0-9]+(\.[0-9]+){0,2}' "$2" 2>/dev/null | head -1 | awk '{print $3}' ;;
     httpd) grep -aoE 'Apache/2\.[0-9]+\.[0-9]+' "$2" 2>/dev/null | head -1 | cut -d/ -f2 ;;
-    npm-mongodb) grep -q '"name": *"mongodb"' "$2" 2>/dev/null && grep -m1 -oE '"version": *"[^"]+"' "$2" | sed -E 's/.*"([^"]+)"$/\1/' ;;
+    # npm-<패키지>: package.json의 첫 name이 패키지 이름과 같을 때만 버전을 낸다(vite-plus는 node_modules/vite 자리에 다른 이름의 패키지를 설치함)
+    npm-*) [ "$(grep -m1 -oE '"name": *"[^"]+"' "$2" 2>/dev/null | head -1 | sed -E 's/.*"([^"]+)"$/\1/')" = "${1#npm-}" ] &&
+             grep -m1 -oE '"version": *"[^"]+"' "$2" | head -1 | sed -E 's/.*"([^"]+)"$/\1/' ;;
   esac
+}
+# 프로세스($1 /proc/<pid>)가 연 TCP 리스닝 소켓: 소켓 inode를 그 프로세스 네트워크 네임스페이스의 net/tcp, tcp6와 대조한다(컨테이너 포함)
+# 출력 "listen=1 exposed=1 ports=5173". exposed는 loopback(127.0.0.0/8, ::1) 밖 주소(0.0.0.0, ::, 사설 IP 등)에서 수신. fd를 못 읽으면 빈 값
+proc_listen() {
+  local inos
+  ls "$1/fd" >/dev/null 2>&1 || return
+  inos=$(ls -l "$1/fd" 2>/dev/null | sed -nE 's/.*socket:\[([0-9]+)\]$/\1/p' | paste -sd' ' -)
+  cat "$1/net/tcp" "$1/net/tcp6" 2>/dev/null | awk -v inos=" $inos " '
+    function hx(s,  i, n) { n = 0; s = toupper(s); for (i = 1; i <= length(s); i++) n = n * 16 + index("0123456789ABCDEF", substr(s, i, 1)) - 1; return n }
+    $4 == "0A" && index(inos, " " $10 " ") {
+      split($2, a, ":"); ad = a[1]; l = 1
+      lo = (length(ad) == 8 && substr(ad, 7, 2) == "7F") || ad == "00000000000000000000000001000000" || (substr(ad, 1, 24) == "0000000000000000FFFF0000" && substr(ad, 31, 2) == "7F")
+      if (!lo) ex = 1
+      if (!(hx(a[2]) in pt)) { pt[hx(a[2])] = 1; ps = ps (ps == "" ? "" : ",") hx(a[2]) }
+    }
+    END { printf "listen=%d exposed=%d%s", l, ex, (ps == "" ? "" : " ports=" ps) }'
 }
 # PostgreSQL 바이너리($2, 루트 $1 기준)와 같은 설치의 확장 라이브러리 존재 여부 (CVE 사용 조건 판단용)
 pg_flags() {
@@ -163,7 +181,7 @@ proc_loc() {   # $1 /proc/<pid> -> host 또는 <런타임>:<컨테이너 ID 12�
 
 # ---- META
 . /etc/os-release 2>/dev/null
-o META collector "scan_linux.sh 2026.11.4"
+o META collector "scan_linux.sh 2026.12.1"
 o META host "$(hostname)"
 o META os "${PRETTY_NAME:-unknown}"
 o META os_id "${ID:-unknown}-${VERSION_ID:-}"
@@ -261,7 +279,7 @@ for d in /proc/[0-9]*; do
   o NGXCONF "$loc" "$p" "$conf" "files=$(printf '%s' "$files" | grep -c .)" "$(printf '%s\n' "$files" | grep . | ngx_conf_flags)"
 done | capk 30
 
-# ---- SW 실행 중: PostgreSQL, Apache httpd의 부모(master) 프로세스, Node.js 프로세스가 쓰는 mongodb 패키지
+# ---- SW 실행 중: PostgreSQL, Apache httpd의 부모(master) 프로세스, Node.js 프로세스가 쓰는 mongodb 패키지, vite 프로세스(dev server 여부, 리스닝 주소)
 for d in /proc/[0-9]*; do
   comm=$(cat "$d/comm" 2>/dev/null) || continue
   case "$comm" in postgres|postmaster|httpd|apache2|node|nodejs) ;; *) continue ;; esac
@@ -298,8 +316,34 @@ for d in /proc/[0-9]*; do
       o SW httpd "$loc" "$exe" "$(sw_ver httpd "$bin")" "pid $p" "$stale" "$pkgv" "$flags" ;;
     node|nodejs)
       cwd=$(readlink "$d/cwd" 2>/dev/null)
-      script=$(tr '\0' '\n' < "$d/cmdline" 2>/dev/null | awk 'NR > 1 && $0 !~ /^-/ {print; exit}')
+      args=$(tr '\0' '\n' < "$d/cmdline" 2>/dev/null)
+      script=$(printf '%s\n' "$args" | awk 'NR > 1 && $0 !~ /^-/ {print; exit}')
       case "$script" in /*) ;; ?*) script="$cwd/$script" ;; esac
+      script=$(printf '%s' "$script" | sed -E 's#/(\./)+#/#g; :a; s#/[^/]+/\.\./#/#; ta')   # pnpm 실행 스크립트의 .bin/../ 경로를 정리
+      # vite: 스크립트가 node_modules/.bin/vite 또는 node_modules/vite/ 아래(vite/bin/vite.js, vite-plus의 vite/dist/vite/bin/vite.js)
+      #       vite-plus의 vp는 래퍼이고 하위 node 프로세스가 vite.js로 서버를 띄운다. 그 node_modules/vite는 @voidzero-dev/vite-plus-core라 vite-plus 버전을 읽는다
+      #       전역 설치(/usr/local/bin/vite -> ../lib/node_modules/vite/bin/vite.js)는 스크립트 링크를 풀어서 본다
+      vscript=$script
+      case "$vscript" in */node_modules/*) ;; ?*) vscript=$(ngx_real "$root" "$script" | sed -E 's#/(\./)+#/#g; :a; s#/[^/]+/\.\./#/#; ta') ;; esac
+      case "$vscript" in
+        */node_modules/.bin/vite|*/node_modules/vite/*)
+          case "$vscript" in */node_modules/.bin/vite) nm="${vscript%/node_modules/.bin/vite}/node_modules" ;; *) nm="${vscript%/node_modules/vite/*}/node_modules" ;; esac
+          # pnpm은 node_modules/vite 가 .pnpm/vite@<버전>/node_modules/vite 로 가는 링크라 디스크(FIND) 경로와 맞추려고 링크를 푼다
+          vk=npm-vite; pj="$(ngx_real "$root" "$nm/vite" | sed -E 's#/(\./)+#/#g; :a; s#/[^/]+/\.\./#/#; ta')/package.json"; v=$(sw_ver npm-vite "$root$pj")
+          if [ -z "$v" ]; then
+            vpj="$(ngx_real "$root" "$nm/vite-plus" | sed -E 's#/(\./)+#/#g; :a; s#/[^/]+/\.\./#/#; ta')/package.json"
+            case "$nm" in */node_modules/vite-plus/node_modules) vpj="${nm%/node_modules}/package.json" ;; esac
+            vv=$(sw_ver npm-vite-plus "$root$vpj")
+            [ -n "$vv" ] && { vk=npm-vite-plus; pj=$vpj; v=$vv; }
+          fi
+          mode=$(printf '%s\n' "$args" | awk 'NR > 1 && /^(build|preview|optimize)$/ {m = $0; exit} END {print (m == "" ? "dev" : m)}')
+          ha=0; printf '%s\n' "$args" | grep -qE '^--host(=|$)' && ha=1
+          dev=0; [ "$mode" = dev ] && dev=1
+          lf=$(proc_listen "$d")
+          de="dev_exposed=0"   # 이 프로세스가 dev server이면서 loopback 밖 주소에서 수신(판정 조건). fd를 못 읽으면 비워 둔다(조건 미확인)
+          [ "$dev" = 1 ] && case "$lf" in "") de="" ;; *exposed=1*) de="dev_exposed=1" ;; esac
+          o SW "$vk" "$loc" "$pj" "$v" "pid $p" "" "" "$de vite_dev=$dev mode=$mode host_arg=$ha $lf" ;;
+      esac
       for start in "$cwd" "$(dirname "${script:-/}")"; do
         dir=$start
         for _ in 1 2 3 4 5 6; do
@@ -349,7 +393,7 @@ FOUND=$(for m in $MNTS; do
        -o -path '*/sbin/nginx' -o -path '*/bin/nginx' -o -path '*/bin/openresty' -o -path '*/sbin/angie' \
        -o -path '*/bin/postgres' -o -path '*/libexec/postgresql*/postgres' -o -path '*/bin/pg_dump' -o -path '*/bin/psql' \
        -o -path '*/sbin/httpd' -o -path '*/bin/httpd' -o -path '*/sbin/apache2' -o -path '*/bin/apache2' \
-       -o -path '*/node_modules/mongodb/package.json' \) -print 2>/dev/null
+       -o -path '*/node_modules/mongodb/package.json' -o -path '*/node_modules/vite/package.json' -o -path '*/node_modules/vite-plus/package.json' \) -print 2>/dev/null
 done | sort -u)
 printf '%s\n' "$FOUND" | while IFS= read -r f; do
   [ -n "$f" ] || continue
@@ -372,8 +416,9 @@ printf '%s\n' "$FOUND" | while IFS= read -r f; do
       v=$(sw_ver postgresql-client "$f"); [ -n "$v" ] && o SW postgresql-client "$loc" "$sp" "$v" "" "" "" "" ;;
     httpd|apache2)
       v=$(sw_ver httpd "$f"); [ -n "$v" ] && o SW httpd "$loc" "$sp" "$v" "" "" "" "" ;;   # 버전 문자열이 없으면 Apache가 아닌 파일
-    package.json)
-      v=$(sw_ver npm-mongodb "$f"); [ -n "$v" ] && o SW npm-mongodb "$loc" "$sp" "$v" "" "" "" "" ;;
+    package.json)   # node_modules/<패키지>/package.json (mongodb, vite, vite-plus)
+      k="npm-$(basename "$(dirname "$f")")"
+      v=$(sw_ver "$k" "$f"); [ -n "$v" ] && o SW "$k" "$loc" "$sp" "$v" "" "" "" "" ;;
     *) o FILE "$loc" "$sp" ;;
   esac
 done | capk 80
