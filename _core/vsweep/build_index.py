@@ -54,10 +54,10 @@ def main():
         kind = "단일 CVE" if CVE_ID_RE.match(name) else "취약점 세트"
         prods = ", ".join(p["name"] for p in c.get("products", []))
         lines.append(f"| [{name}]({name}/README.md) | {kind} | {c.get('published', '')} | {c.get('vendor', '')} | "
-                     f"[{c.get('title', '')}]({c.get('url', '')}) | {prods} | {len(c.get('cves', []))} |")
+                     f"[{c.get('title', '')}]({c.get('url', '')}) | {prods} | {len({x.get('id') for x in c.get('cves', [])})} |")
     with open(os.path.join(REPO, "INDEX.md"), "w") as f:
         f.write("\n".join(lines) + "\n")
-    print(f"취약점 폴더 {len(vulns)}개, CVE {len(cves)}건 -> INDEX.md, CVE_INDEX.csv")
+    print(f"취약점 폴더 {len(vulns)}개, CVE {len({r['cve'] for r in cves})}건(제품별 {len(cves)}줄) -> INDEX.md, CVE_INDEX.csv")
     for p in problems:
         print("경고:", p)
     return 1 if problems else 0

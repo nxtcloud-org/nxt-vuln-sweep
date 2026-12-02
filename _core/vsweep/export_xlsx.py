@@ -62,6 +62,8 @@ def display_version(f):
     if f["kind"] == "Oracle Home":
         m = re.search(r"Oracle (Client|Database[^0-9|]*|WebLogic Server)\s+(\d+(?:\.\d+)+)", v)
         return m.group(2) if m else v
+    if not f["kind"].startswith("Java"):   # 아래는 Java 버전 표기(1.8.0_412 -> 8u412). vite-plus 1.5.0, nginx 1.8.0 같은 다른 제품에는 쓰지 않는다
+        return v
     m = re.match(r"1\.([5-8])\.0(?:_(\d+))?$", v)
     if m:
         return f"{m.group(1)}u{m.group(2) or 0}"
