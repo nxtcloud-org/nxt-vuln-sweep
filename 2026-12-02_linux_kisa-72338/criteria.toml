@@ -1,0 +1,371 @@
+# 판정 기준표: 2026-12-02_linux_kisa-72338 Linux 커널 CVE 5건 (KISA "Linux 제품 보안 업데이트 권고" 2026-12-02)
+# KISA 공지는 후보 선별용이다. 영향 범위와 수정 버전은 각 CVE 레코드(CNA kernel.org)의 affected 항목에서 옮겼다 (2026-12-02 확인).
+# CVSS는 CVE 레코드의 CNA 점수.
+# KISA 공지의 CVE-2026-98232(SCSI CDL, 조작한 USB 저장장치를 물리적으로 연결해야 함)는 EC2 서버 점검 대상이 아니라 검토 후 뺐다(2026-12-02).
+# 배포판 수정 버전은 각 배포판 공식 자료에서 옮겼다(아래 distro_fixed 주석).
+# 원문: https://cveawg.mitre.org/api/cve/<CVE-ID> , https://git.kernel.org/pub/scm/linux/security/vulns.git/tree/cve/published/2026/<CVE-ID>.dyad
+
+id = "2026-12-02_linux_kisa-72338"
+vendor = "linux"
+vendor_label = "Linux 커널"
+title = "Linux 제품 보안 업데이트 권고"
+url = "https://www.boho.or.kr/kr/bbs/view.do?searchCnd=&bbsId=B0000133&searchWrd=&menuNo=205020&pageIndex=1&categoryCode=&nttId=72338"   # intake가 이 주소로 등록 여부를 본다(RSS 링크 그대로)
+published = 2026-12-02
+revision = "2026-12-02 확인 (CVE 레코드 2026-10-19 - 2026-10-30 갱신본)"
+min_collector = "2026.12.2"   # linux-kernel 레코드에 SMB, vhost, SEV-SNP 플래그가 들어간 수집기 버전
+
+judgement_rules = [
+  "각 CVE 레코드(CNA kernel.org)의 영향 범위와 계열별 수정 버전으로 판정했습니다. KISA 공지 표와 다른 곳은 CVE 레코드를 따랐습니다(CVE-2026-89633의 5.10.273, 5.15.224, 6.1.191 수정, CVE-2026-99083의 6.4.5 이상 6.4 계열).",
+  "CVE-2026-99999(IPv4 체크섬 처리)는 사용 조건 없이 영향 버전 커널 전체를 대상으로 했습니다. Red Hat은 로컬 공격자나 신뢰할 수 없는 게스트 VM이 공격할 수 있다고 설명합니다.",
+  "나머지 4건은 공격에 필요한 커널 기능을 쓰는 서버만 해당으로 봤습니다. SMB1(vers=1.0) cifs 마운트(CVE-2026-89633), 커널 SMB 서버 ksmbd 동작(CVE-2026-99083), vhost 장치 사용(CVE-2026-74580), KVM AMD SEV-SNP 사용 설정(CVE-2026-53360)입니다. 쓰지 않으면 영향 버전이라도 그 CVE는 해당 없음으로 봤습니다.",
+  "KISA 공지의 CVE-2026-98232(SCSI CDL)는 조작한 USB 저장장치를 서버에 물리적으로 연결해야 공격할 수 있어 점검 대상에서 뺐습니다.",
+  "배포판 커널은 보안 수정을 넣어도 커널 버전 번호가 바뀌지 않는 경우가 많으므로(백포트), 실행 중인 커널의 패키지 버전을 배포판 공지의 수정 버전과 비교했습니다. 배포판이 해당 없음으로 판정한 CVE는 제외했습니다.",
+  "배포판 수정 커널이 나왔는데 실행 중인 커널이 그보다 낮으면 P1, 배포판 수정 커널을 아직 확인하지 못했으면 P2(배포판 확인 필요)로 분류했습니다. 직접 빌드한 커널은 버전 번호로 판정했습니다.",
+  "판정은 실행 중인 커널(uname -r) 기준입니다. 수정 커널을 설치했어도 재부팅하기 전에는 수정되지 않은 것으로 봅니다.",
+  "CVSS는 CVE 레코드의 CNA(kernel.org) 점수입니다.",
+]
+
+next_releases = []
+
+priority_desc = { P1 = "실행 중 커널이 영향 버전이고(조건이 있는 CVE는 해당 기능 사용 중), 배포판 수정 커널이 나왔는데 적용하지 않았거나 직접 빌드한 커널", P2 = "실행 중 배포판 커널이 영향 범위이고, 배포판 수정 커널을 아직 확인하지 못함", P3 = "영향 버전 커널이지만 남은 CVE의 사용 조건(SMB1 마운트, ksmbd, vhost, SEV-SNP)이 없음", "확인 필요" = "커널 버전을 읽지 못한 항목이 있음" }
+
+report_scope = "EC2 전체(Linux). 서버 내부는 실행 중인 커널과 그 패키지, 같은 패키지의 설치된 버전, SMB 마운트와 ksmbd, vhost, KVM SEV-SNP 사용 여부"
+collected_items = "실행 중인 커널 버전(uname -r)과 그 커널의 패키지 버전, 같은 패키지의 설치된 버전 목록, cifs 마운트와 SMB 버전(/proc/mounts), ksmbd 커널 스레드와 모듈, /dev/vhost-*, /dev/kvm, /dev/net/tun을 연 프로세스 유무(/proc/<pid>/fd 링크), kvm_amd sev_snp 설정"
+limitations = [
+  "Windows 서버는 대상이 아님. ECS Fargate, Lambda 같은 관리형 실행 환경의 커널은 확인하지 않음",
+  "기능 사용 여부는 점검 시점 기준. SMB 마운트는 수집기의 마운트 네임스페이스(호스트) 기준이라 컨테이너 안에서만 한 마운트는 보이지 않음",
+  "KISA 공지의 CVE-2026-98232(SCSI CDL, 물리 USB 연결 필요)는 점검하지 않음",
+  "실행 중인 커널의 패키지를 찾지 못하면(직접 빌드한 커널 등) 커널 버전 번호로만 판정",
+  "컨테이너는 호스트 커널을 쓰므로 호스트 기준으로만 판정",
+]
+
+# ---------------- 범용 소프트웨어 판정 (수집기 SW 레코드)
+[software.linux-kernel]
+label = "Linux 커널"
+branch_parts = 2                 # 5.10, 6.1 같은 계열 안에서만 수정 버전 비교
+distro_backport = true           # 배포판 커널은 버전 번호 대신 distro_fixed로 판단
+# 배포판 수정 정보 (2026-12-02 확인). os는 META os_id, package는 수집기가 남긴 커널 패키지 이름(rpm kernel, kernel6.12, kernel-rt, dpkg는 소스 패키지 이름)
+# 같은 os, package 안에서는 위에서부터 맞는 첫 항목을 쓴다. branch가 있으면 설치 패키지 버전이 그 접두어로 시작할 때만 적용
+# - Amazon Linux: explore.alas.aws.amazon.com/<CVE>.html 의 Affected Packages와 각 ALAS 공지의 x86_64 패키지. AL2는 계열(4.14 Core, 5.4, 5.10, 5.15 Extra)별 branch
+#   AL2 Core(4.14), 5.4의 CVE-2026-89633은 Pending Fix(항목 없음)
+# - RHEL: Red Hat Security Data API(access.redhat.com/hydra/rest/securitydata/cve/<CVE>.json)의 affected_release와 package_state(Not affected)
+#   os는 CPE의 버전(rhel-9, EUS와 E4S는 rhel-9.6처럼 마이너). ::realtime, ::nfv CPE는 kernel-rt로 적음. kpatch, OpenShift, NVIDIA 항목은 뺌
+#   RHEL 9는 스트림(5.14.0-687 el9_8, 5.14.0-741 el9_9)마다 branch 항목, 마지막에 가장 높은 버전을 branch 없이 둠
+#   package_state가 kernel-rt Not affected인 CVE는 realtime CPE 수정 항목보다 그 판정을 따름
+# - Ubuntu: ubuntu.com/security/cves/<CVE>.json 의 released(수정 버전)와 not-affected. linux, linux-aws*, linux-hwe*, linux-kvm만 옮김. needed, pending, ignored는 항목 없음
+#   26.04(resolute), 26.10(stonking) 코드명은 USN JSON의 releases로 확인
+# - Debian: security-tracker.debian.org/tracker/<CVE> 의 fixed version 표(DSA, DLA)와 not affected
+distro_fixed = [
+  # amzn-2
+  { os = "amzn-2", package = "kernel", branch = "4.14", status = "not_affected", kind = "rpm", source = "ALAS", cves = ["CVE-2026-53360", "CVE-2026-99083"] },
+  { os = "amzn-2", package = "kernel", branch = "4.14", version = "4.14.355-284.742.amzn2", kind = "rpm", source = "ALAS2-2026-3881", cves = ["CVE-2026-74580"] },
+  { os = "amzn-2", package = "kernel", branch = "4.14", version = "4.14.355-287.753.amzn2", kind = "rpm", source = "ALAS2-2026-3962", cves = ["CVE-2026-99999"] },
+  { os = "amzn-2", package = "kernel", branch = "5.4", status = "not_affected", kind = "rpm", source = "ALAS", cves = ["CVE-2026-53360", "CVE-2026-99083"] },
+  { os = "amzn-2", package = "kernel", branch = "5.4", version = "5.4.302-226.486.amzn2", kind = "rpm", source = "ALAS2KERNEL-5.4-2026-129", cves = ["CVE-2026-74580"] },
+  { os = "amzn-2", package = "kernel", branch = "5.4", version = "5.4.302-229.498.amzn2", kind = "rpm", source = "ALAS2KERNEL-5.4-2026-131", cves = ["CVE-2026-99999"] },
+  { os = "amzn-2", package = "kernel", branch = "5.10", status = "not_affected", kind = "rpm", source = "ALAS", cves = ["CVE-2026-53360", "CVE-2026-99083"] },
+  { os = "amzn-2", package = "kernel", branch = "5.10", version = "5.10.265-265.1078.amzn2", kind = "rpm", source = "ALAS2KERNEL-5.10-2026-130", cves = ["CVE-2026-74580"] },
+  { os = "amzn-2", package = "kernel", branch = "5.10", version = "5.10.272-274.1151.amzn2", kind = "rpm", source = "ALAS2KERNEL-5.10-2026-138", cves = ["CVE-2026-89633"] },
+  { os = "amzn-2", package = "kernel", branch = "5.10", version = "5.10.269-270.1108.amzn2", kind = "rpm", source = "ALAS2KERNEL-5.10-2026-133", cves = ["CVE-2026-99999"] },
+  { os = "amzn-2", package = "kernel", branch = "5.15", status = "not_affected", kind = "rpm", source = "ALAS", cves = ["CVE-2026-53360", "CVE-2026-99083"] },
+  { os = "amzn-2", package = "kernel", branch = "5.15", version = "5.15.215-152.252.amzn2", kind = "rpm", source = "ALAS2KERNEL-5.15-2026-114", cves = ["CVE-2026-74580"] },
+  { os = "amzn-2", package = "kernel", branch = "5.15", version = "5.15.224-160.263.amzn2", kind = "rpm", source = "ALAS2KERNEL-5.15-2026-121", cves = ["CVE-2026-89633"] },
+  { os = "amzn-2", package = "kernel", branch = "5.15", version = "5.15.221-157.262.amzn2", kind = "rpm", source = "ALAS2KERNEL-5.15-2026-117", cves = ["CVE-2026-99999"] },
+  # amzn-2023
+  { os = "amzn-2023", package = "kernel", branch = "6.1", status = "not_affected", kind = "rpm", source = "ALAS", cves = ["CVE-2026-53360", "CVE-2026-99083"] },
+  { os = "amzn-2023", package = "kernel", branch = "6.1", version = "6.1.182-227.379.amzn2023", kind = "rpm", source = "ALAS2023-2026-2107", cves = ["CVE-2026-74580"] },
+  { os = "amzn-2023", package = "kernel", branch = "6.1", version = "6.1.190-237.431.amzn2023", kind = "rpm", source = "ALAS2023-2026-3389", cves = ["CVE-2026-89633"] },
+  { os = "amzn-2023", package = "kernel", branch = "6.1", version = "6.1.188-233.385.amzn2023", kind = "rpm", source = "ALAS2023-2026-3197", cves = ["CVE-2026-99999"] },
+  { os = "amzn-2023", package = "kernel6.12", status = "not_affected", kind = "rpm", source = "ALAS", cves = ["CVE-2026-53360", "CVE-2026-99083"] },
+  { os = "amzn-2023", package = "kernel6.12", version = "6.12.103-127.188.amzn2023", kind = "rpm", source = "ALAS2023-2026-2110", cves = ["CVE-2026-74580"] },
+  { os = "amzn-2023", package = "kernel6.12", version = "6.12.113-138.209.amzn2023", kind = "rpm", source = "ALAS2023-2026-3335", cves = ["CVE-2026-89633"] },
+  { os = "amzn-2023", package = "kernel6.12", version = "6.12.110-135.201.amzn2023", kind = "rpm", source = "ALAS2023-2026-3196", cves = ["CVE-2026-99999"] },
+  { os = "amzn-2023", package = "kernel6.18", status = "not_affected", kind = "rpm", source = "ALAS", cves = ["CVE-2026-99083"] },
+  { os = "amzn-2023", package = "kernel6.18", version = "6.18.35-68.127.amzn2023", kind = "rpm", source = "ALAS2023-2026-1881", cves = ["CVE-2026-53360"] },
+  { os = "amzn-2023", package = "kernel6.18", version = "6.18.44-99.149.amzn2023", kind = "rpm", source = "ALAS2023-2026-2106", cves = ["CVE-2026-74580"] },
+  { os = "amzn-2023", package = "kernel6.18", version = "6.18.51-120.162.amzn2023", kind = "rpm", source = "ALAS2023-2026-3187", cves = ["CVE-2026-89633"] },
+  { os = "amzn-2023", package = "kernel6.18", version = "6.18.54-121.166.amzn2023", kind = "rpm", source = "ALAS2023-2026-3192", cves = ["CVE-2026-99999"] },
+  # rhel-6
+  { os = "rhel-6", package = "kernel", status = "not_affected", kind = "rpm", source = "Red Hat", cves = ["CVE-2026-53360", "CVE-2026-89633", "CVE-2026-99083"] },
+  { os = "rhel-6", package = "kernel", branch = "2.6.32-754", version = "2.6.32-754.66.1.el6", kind = "rpm", source = "RHSA-2026:90933", cves = ["CVE-2026-99999"] },
+  { os = "rhel-6", package = "kernel", version = "2.6.32-754.66.1.el6", kind = "rpm", source = "RHSA-2026:90933 (다른 스트림은 이 버전 이상으로)", cves = ["CVE-2026-99999"] },
+  # rhel-7
+  { os = "rhel-7", package = "kernel", status = "not_affected", kind = "rpm", source = "Red Hat", cves = ["CVE-2026-53360", "CVE-2026-89633", "CVE-2026-99083"] },
+  { os = "rhel-7", package = "kernel", branch = "3.10.0-1160", version = "3.10.0-1160.167.1.el7", kind = "rpm", source = "RHSA-2026:81349", cves = ["CVE-2026-74580"] },
+  { os = "rhel-7", package = "kernel", branch = "3.10.0-1160", version = "3.10.0-1160.167.2.el7", kind = "rpm", source = "RHSA-2026:88206", cves = ["CVE-2026-99999"] },
+  { os = "rhel-7", package = "kernel", version = "3.10.0-1160.167.1.el7", kind = "rpm", source = "RHSA-2026:81349 (다른 스트림은 이 버전 이상으로)", cves = ["CVE-2026-74580"] },
+  { os = "rhel-7", package = "kernel", version = "3.10.0-1160.167.2.el7", kind = "rpm", source = "RHSA-2026:88206 (다른 스트림은 이 버전 이상으로)", cves = ["CVE-2026-99999"] },
+  { os = "rhel-7", package = "kernel-rt", status = "not_affected", kind = "rpm", source = "Red Hat", cves = ["CVE-2026-53360", "CVE-2026-89633", "CVE-2026-99083"] },
+  { os = "rhel-7", package = "kernel-rt", branch = "3.10.0-1160", version = "3.10.0-1160.167.1.rt56.1319.el7", kind = "rpm", source = "RHSA-2026:81371", cves = ["CVE-2026-74580"] },
+  { os = "rhel-7", package = "kernel-rt", branch = "3.10.0-1160", version = "3.10.0-1160.167.2.rt56.1320.el7", kind = "rpm", source = "RHSA-2026:88204", cves = ["CVE-2026-99999"] },
+  { os = "rhel-7", package = "kernel-rt", branch = "3.10.0-1160", version = "3.10.0-1160.169.1.rt56.1321.el7", kind = "rpm", source = "RHSA-2026:95721", cves = ["CVE-2026-99999"] },
+  { os = "rhel-7", package = "kernel-rt", version = "3.10.0-1160.167.1.rt56.1319.el7", kind = "rpm", source = "RHSA-2026:81371 (다른 스트림은 이 버전 이상으로)", cves = ["CVE-2026-74580"] },
+  { os = "rhel-7", package = "kernel-rt", version = "3.10.0-1160.169.1.rt56.1321.el7", kind = "rpm", source = "RHSA-2026:95721 (다른 스트림은 이 버전 이상으로)", cves = ["CVE-2026-99999"] },
+  # rhel-8
+  { os = "rhel-8", package = "kernel", status = "not_affected", kind = "rpm", source = "Red Hat", cves = ["CVE-2026-53360", "CVE-2026-89633", "CVE-2026-99083"] },
+  { os = "rhel-8", package = "kernel", branch = "4.18.0-553", version = "4.18.0-553.156.1.el8_10", kind = "rpm", source = "RHSA-2026:55764", cves = ["CVE-2026-74580"] },
+  { os = "rhel-8", package = "kernel", branch = "4.18.0-553", version = "4.18.0-553.178.1.el8_10", kind = "rpm", source = "RHSA-2026:89083", cves = ["CVE-2026-99999"] },
+  { os = "rhel-8", package = "kernel", version = "4.18.0-553.156.1.el8_10", kind = "rpm", source = "RHSA-2026:55764 (다른 스트림은 이 버전 이상으로)", cves = ["CVE-2026-74580"] },
+  { os = "rhel-8", package = "kernel", version = "4.18.0-553.178.1.el8_10", kind = "rpm", source = "RHSA-2026:89083 (다른 스트림은 이 버전 이상으로)", cves = ["CVE-2026-99999"] },
+  { os = "rhel-8", package = "kernel-rt", status = "not_affected", kind = "rpm", source = "Red Hat", cves = ["CVE-2026-53360", "CVE-2026-89633", "CVE-2026-99083"] },
+  { os = "rhel-8", package = "kernel-rt", branch = "4.18.0-553", version = "4.18.0-553.156.1.rt7.497.el8_10", kind = "rpm", source = "RHSA-2026:55765", cves = ["CVE-2026-74580"] },
+  { os = "rhel-8", package = "kernel-rt", branch = "4.18.0-553", version = "4.18.0-553.178.1.rt7.519.el8_10", kind = "rpm", source = "RHSA-2026:89082", cves = ["CVE-2026-99999"] },
+  { os = "rhel-8", package = "kernel-rt", version = "4.18.0-553.156.1.rt7.497.el8_10", kind = "rpm", source = "RHSA-2026:55765 (다른 스트림은 이 버전 이상으로)", cves = ["CVE-2026-74580"] },
+  { os = "rhel-8", package = "kernel-rt", version = "4.18.0-553.178.1.rt7.519.el8_10", kind = "rpm", source = "RHSA-2026:89082 (다른 스트림은 이 버전 이상으로)", cves = ["CVE-2026-99999"] },
+  # rhel-8.4
+  { os = "rhel-8.4", package = "kernel", branch = "4.18.0-305", version = "4.18.0-305.206.1.el8_4", kind = "rpm", source = "RHSA-2026:65710", cves = ["CVE-2026-74580"] },
+  { os = "rhel-8.4", package = "kernel", branch = "4.18.0-305", version = "4.18.0-305.215.1.el8_4", kind = "rpm", source = "RHSA-2026:87091", cves = ["CVE-2026-99999"] },
+  { os = "rhel-8.4", package = "kernel", version = "4.18.0-305.206.1.el8_4", kind = "rpm", source = "RHSA-2026:65710 (다른 스트림은 이 버전 이상으로)", cves = ["CVE-2026-74580"] },
+  { os = "rhel-8.4", package = "kernel", version = "4.18.0-305.215.1.el8_4", kind = "rpm", source = "RHSA-2026:87091 (다른 스트림은 이 버전 이상으로)", cves = ["CVE-2026-99999"] },
+  # rhel-8.6
+  { os = "rhel-8.6", package = "kernel", branch = "4.18.0-372", version = "4.18.0-372.208.1.el8_6", kind = "rpm", source = "RHSA-2026:59473", cves = ["CVE-2026-74580"] },
+  { os = "rhel-8.6", package = "kernel", branch = "4.18.0-372", version = "4.18.0-372.224.1.el8_6", kind = "rpm", source = "RHSA-2026:87086", cves = ["CVE-2026-99999"] },
+  { os = "rhel-8.6", package = "kernel", version = "4.18.0-372.208.1.el8_6", kind = "rpm", source = "RHSA-2026:59473 (다른 스트림은 이 버전 이상으로)", cves = ["CVE-2026-74580"] },
+  { os = "rhel-8.6", package = "kernel", version = "4.18.0-372.224.1.el8_6", kind = "rpm", source = "RHSA-2026:87086 (다른 스트림은 이 버전 이상으로)", cves = ["CVE-2026-99999"] },
+  # rhel-8.8
+  { os = "rhel-8.8", package = "kernel", branch = "4.18.0-477", version = "4.18.0-477.161.1.el8_8", kind = "rpm", source = "RHSA-2026:61256", cves = ["CVE-2026-74580"] },
+  { os = "rhel-8.8", package = "kernel", branch = "4.18.0-477", version = "4.18.0-477.176.1.el8_8", kind = "rpm", source = "RHSA-2026:87098", cves = ["CVE-2026-99999"] },
+  { os = "rhel-8.8", package = "kernel", version = "4.18.0-477.161.1.el8_8", kind = "rpm", source = "RHSA-2026:61256 (다른 스트림은 이 버전 이상으로)", cves = ["CVE-2026-74580"] },
+  { os = "rhel-8.8", package = "kernel", version = "4.18.0-477.176.1.el8_8", kind = "rpm", source = "RHSA-2026:87098 (다른 스트림은 이 버전 이상으로)", cves = ["CVE-2026-99999"] },
+  # rhel-9
+  { os = "rhel-9", package = "kernel", status = "not_affected", kind = "rpm", source = "Red Hat", cves = ["CVE-2026-99083"] },
+  { os = "rhel-9", package = "kernel", branch = "5.14.0-687", version = "5.14.0-687.56.1.el9_8", kind = "rpm", source = "RHSA-2026:77689", cves = ["CVE-2026-53360"] },
+  { os = "rhel-9", package = "kernel", branch = "5.14.0-687", version = "5.14.0-687.41.1.el9_8", kind = "rpm", source = "RHSA-2026:57252", cves = ["CVE-2026-74580"] },
+  { os = "rhel-9", package = "kernel", branch = "5.14.0-687", version = "5.14.0-687.59.1.el9_8", kind = "rpm", source = "RHSA-2026:86033", cves = ["CVE-2026-89633", "CVE-2026-99999"] },
+  { os = "rhel-9", package = "kernel", branch = "5.14.0-741", version = "5.14.0-741.22.1.el9_9", kind = "rpm", source = "RHSA-2026:99135", cves = ["CVE-2026-89633", "CVE-2026-99999"] },
+  { os = "rhel-9", package = "kernel", version = "5.14.0-687.56.1.el9_8", kind = "rpm", source = "RHSA-2026:77689 (다른 스트림은 이 버전 이상으로)", cves = ["CVE-2026-53360"] },
+  { os = "rhel-9", package = "kernel", version = "5.14.0-687.41.1.el9_8", kind = "rpm", source = "RHSA-2026:57252 (다른 스트림은 이 버전 이상으로)", cves = ["CVE-2026-74580"] },
+  { os = "rhel-9", package = "kernel", version = "5.14.0-741.22.1.el9_9", kind = "rpm", source = "RHSA-2026:99135 (다른 스트림은 이 버전 이상으로)", cves = ["CVE-2026-89633", "CVE-2026-99999"] },
+  { os = "rhel-9", package = "kernel-rt", status = "not_affected", kind = "rpm", source = "Red Hat", cves = ["CVE-2026-53360", "CVE-2026-99083"] },
+  { os = "rhel-9", package = "kernel-rt", branch = "5.14.0-687", version = "5.14.0-687.41.1.el9_8", kind = "rpm", source = "RHSA-2026:57252", cves = ["CVE-2026-74580"] },
+  { os = "rhel-9", package = "kernel-rt", branch = "5.14.0-687", version = "5.14.0-687.59.1.el9_8", kind = "rpm", source = "RHSA-2026:86033", cves = ["CVE-2026-89633", "CVE-2026-99999"] },
+  { os = "rhel-9", package = "kernel-rt", branch = "5.14.0-741", version = "5.14.0-741.22.1.el9_9", kind = "rpm", source = "RHSA-2026:99135", cves = ["CVE-2026-89633", "CVE-2026-99999"] },
+  { os = "rhel-9", package = "kernel-rt", version = "5.14.0-687.41.1.el9_8", kind = "rpm", source = "RHSA-2026:57252 (다른 스트림은 이 버전 이상으로)", cves = ["CVE-2026-74580"] },
+  { os = "rhel-9", package = "kernel-rt", version = "5.14.0-741.22.1.el9_9", kind = "rpm", source = "RHSA-2026:99135 (다른 스트림은 이 버전 이상으로)", cves = ["CVE-2026-89633", "CVE-2026-99999"] },
+  # rhel-9.2
+  { os = "rhel-9.2", package = "kernel", branch = "5.14.0-284", version = "5.14.0-284.188.1.el9_2", kind = "rpm", source = "RHSA-2026:59662", cves = ["CVE-2026-74580"] },
+  { os = "rhel-9.2", package = "kernel", branch = "5.14.0-284", version = "5.14.0-284.199.1.el9_2", kind = "rpm", source = "RHSA-2026:87821", cves = ["CVE-2026-99999"] },
+  { os = "rhel-9.2", package = "kernel", version = "5.14.0-284.188.1.el9_2", kind = "rpm", source = "RHSA-2026:59662 (다른 스트림은 이 버전 이상으로)", cves = ["CVE-2026-74580"] },
+  { os = "rhel-9.2", package = "kernel", version = "5.14.0-284.199.1.el9_2", kind = "rpm", source = "RHSA-2026:87821 (다른 스트림은 이 버전 이상으로)", cves = ["CVE-2026-99999"] },
+  { os = "rhel-9.2", package = "kernel-rt", branch = "5.14.0-284", version = "5.14.0-284.188.1.rt14.473.el9_2", kind = "rpm", source = "RHSA-2026:59663", cves = ["CVE-2026-74580"] },
+  { os = "rhel-9.2", package = "kernel-rt", branch = "5.14.0-284", version = "5.14.0-284.199.1.rt14.484.el9_2", kind = "rpm", source = "RHSA-2026:87822", cves = ["CVE-2026-99999"] },
+  { os = "rhel-9.2", package = "kernel-rt", version = "5.14.0-284.188.1.rt14.473.el9_2", kind = "rpm", source = "RHSA-2026:59663 (다른 스트림은 이 버전 이상으로)", cves = ["CVE-2026-74580"] },
+  { os = "rhel-9.2", package = "kernel-rt", version = "5.14.0-284.199.1.rt14.484.el9_2", kind = "rpm", source = "RHSA-2026:87822 (다른 스트림은 이 버전 이상으로)", cves = ["CVE-2026-99999"] },
+  # rhel-9.4
+  { os = "rhel-9.4", package = "kernel-rt", branch = "5.14.0-427", version = "5.14.0-427.146.1.el9_4", kind = "rpm", source = "RHSA-2026:59544", cves = ["CVE-2026-74580"] },
+  { os = "rhel-9.4", package = "kernel-rt", branch = "5.14.0-427", version = "5.14.0-427.157.1.el9_4", kind = "rpm", source = "RHSA-2026:86089", cves = ["CVE-2026-99999"] },
+  { os = "rhel-9.4", package = "kernel-rt", version = "5.14.0-427.146.1.el9_4", kind = "rpm", source = "RHSA-2026:59544 (다른 스트림은 이 버전 이상으로)", cves = ["CVE-2026-74580"] },
+  { os = "rhel-9.4", package = "kernel-rt", version = "5.14.0-427.157.1.el9_4", kind = "rpm", source = "RHSA-2026:86089 (다른 스트림은 이 버전 이상으로)", cves = ["CVE-2026-99999"] },
+  # rhel-9.6
+  { os = "rhel-9.6", package = "kernel", branch = "5.14.0-570", version = "5.14.0-570.138.1.el9_6", kind = "rpm", source = "RHSA-2026:62568", cves = ["CVE-2026-74580"] },
+  { os = "rhel-9.6", package = "kernel", branch = "5.14.0-570", version = "5.14.0-570.150.1.el9_6", kind = "rpm", source = "RHSA-2026:87264", cves = ["CVE-2026-99999"] },
+  { os = "rhel-9.6", package = "kernel", version = "5.14.0-570.138.1.el9_6", kind = "rpm", source = "RHSA-2026:62568 (다른 스트림은 이 버전 이상으로)", cves = ["CVE-2026-74580"] },
+  { os = "rhel-9.6", package = "kernel", version = "5.14.0-570.150.1.el9_6", kind = "rpm", source = "RHSA-2026:87264 (다른 스트림은 이 버전 이상으로)", cves = ["CVE-2026-99999"] },
+  { os = "rhel-9.6", package = "kernel-rt", branch = "5.14.0-570", version = "5.14.0-570.138.1.el9_6", kind = "rpm", source = "RHSA-2026:62568", cves = ["CVE-2026-74580"] },
+  { os = "rhel-9.6", package = "kernel-rt", branch = "5.14.0-570", version = "5.14.0-570.150.1.el9_6", kind = "rpm", source = "RHSA-2026:87264", cves = ["CVE-2026-99999"] },
+  { os = "rhel-9.6", package = "kernel-rt", version = "5.14.0-570.138.1.el9_6", kind = "rpm", source = "RHSA-2026:62568 (다른 스트림은 이 버전 이상으로)", cves = ["CVE-2026-74580"] },
+  { os = "rhel-9.6", package = "kernel-rt", version = "5.14.0-570.150.1.el9_6", kind = "rpm", source = "RHSA-2026:87264 (다른 스트림은 이 버전 이상으로)", cves = ["CVE-2026-99999"] },
+  # rhel-10
+  { os = "rhel-10", package = "kernel", status = "not_affected", kind = "rpm", source = "Red Hat", cves = ["CVE-2026-99083"] },
+  # rhel-10.0
+  { os = "rhel-10.0", package = "kernel", branch = "6.12.0-55", version = "6.12.0-55.99.1.el10_0", kind = "rpm", source = "RHSA-2026:61351", cves = ["CVE-2026-74580"] },
+  { os = "rhel-10.0", package = "kernel", branch = "6.12.0-55", version = "6.12.0-55.112.1.el10_0", kind = "rpm", source = "RHSA-2026:85979", cves = ["CVE-2026-99999"] },
+  { os = "rhel-10.0", package = "kernel", version = "6.12.0-55.99.1.el10_0", kind = "rpm", source = "RHSA-2026:61351 (다른 스트림은 이 버전 이상으로)", cves = ["CVE-2026-74580"] },
+  { os = "rhel-10.0", package = "kernel", version = "6.12.0-55.112.1.el10_0", kind = "rpm", source = "RHSA-2026:85979 (다른 스트림은 이 버전 이상으로)", cves = ["CVE-2026-99999"] },
+  # rhel-10.2
+  { os = "rhel-10.2", package = "kernel", branch = "6.12.0-211", version = "6.12.0-211.64.1.el10_2", kind = "rpm", source = "RHSA-2026:77690", cves = ["CVE-2026-53360"] },
+  { os = "rhel-10.2", package = "kernel", branch = "6.12.0-211", version = "6.12.0-211.49.1.el10_2", kind = "rpm", source = "RHSA-2026:57251", cves = ["CVE-2026-74580"] },
+  { os = "rhel-10.2", package = "kernel", branch = "6.12.0-211", version = "6.12.0-211.67.1.el10_2", kind = "rpm", source = "RHSA-2026:85321", cves = ["CVE-2026-89633", "CVE-2026-99999"] },
+  { os = "rhel-10.2", package = "kernel", version = "6.12.0-211.64.1.el10_2", kind = "rpm", source = "RHSA-2026:77690 (다른 스트림은 이 버전 이상으로)", cves = ["CVE-2026-53360"] },
+  { os = "rhel-10.2", package = "kernel", version = "6.12.0-211.49.1.el10_2", kind = "rpm", source = "RHSA-2026:57251 (다른 스트림은 이 버전 이상으로)", cves = ["CVE-2026-74580"] },
+  { os = "rhel-10.2", package = "kernel", version = "6.12.0-211.67.1.el10_2", kind = "rpm", source = "RHSA-2026:85321 (다른 스트림은 이 버전 이상으로)", cves = ["CVE-2026-89633", "CVE-2026-99999"] },
+  # rhel-10.3
+  { os = "rhel-10.3", package = "kernel", branch = "6.12.0-264", version = "6.12.0-264.20.1.el10_3", kind = "rpm", source = "RHSA-2026:102253", cves = ["CVE-2026-53360"] },
+  { os = "rhel-10.3", package = "kernel", branch = "6.12.0-264", version = "6.12.0-264.16.1.el10_3", kind = "rpm", source = "RHSA-2026:99133", cves = ["CVE-2026-89633"] },
+  { os = "rhel-10.3", package = "kernel", version = "6.12.0-264.20.1.el10_3", kind = "rpm", source = "RHSA-2026:102253 (다른 스트림은 이 버전 이상으로)", cves = ["CVE-2026-53360"] },
+  { os = "rhel-10.3", package = "kernel", version = "6.12.0-264.16.1.el10_3", kind = "rpm", source = "RHSA-2026:99133 (다른 스트림은 이 버전 이상으로)", cves = ["CVE-2026-89633"] },
+  # ubuntu-14.04
+  { os = "ubuntu-14.04", package = "linux", status = "not_affected", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-53360", "CVE-2026-74580", "CVE-2026-99083"] },
+  { os = "ubuntu-14.04", package = "linux-aws", status = "not_affected", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-53360", "CVE-2026-74580", "CVE-2026-99083"] },
+  { os = "ubuntu-14.04", package = "linux-aws", version = "4.4.0-1164.170", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-99999"] },
+  # ubuntu-16.04
+  { os = "ubuntu-16.04", package = "linux", status = "not_affected", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-53360", "CVE-2026-74580", "CVE-2026-99083"] },
+  { os = "ubuntu-16.04", package = "linux", version = "4.4.0-293.327", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-99999"] },
+  { os = "ubuntu-16.04", package = "linux-aws", status = "not_affected", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-53360", "CVE-2026-74580", "CVE-2026-99083"] },
+  { os = "ubuntu-16.04", package = "linux-aws", version = "4.4.0-1202.217", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-99999"] },
+  { os = "ubuntu-16.04", package = "linux-hwe", status = "not_affected", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-53360", "CVE-2026-99083"] },
+  { os = "ubuntu-16.04", package = "linux-hwe", version = "4.15.0-263.275~16.04.1", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-99999"] },
+  { os = "ubuntu-16.04", package = "linux-kvm", status = "not_affected", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-53360", "CVE-2026-74580", "CVE-2026-99083"] },
+  { os = "ubuntu-16.04", package = "linux-kvm", version = "4.4.0-1165.176", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-99999"] },
+  # ubuntu-18.04
+  { os = "ubuntu-18.04", package = "linux", status = "not_affected", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-53360", "CVE-2026-99083"] },
+  { os = "ubuntu-18.04", package = "linux", version = "4.15.0-263.275", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-99999"] },
+  { os = "ubuntu-18.04", package = "linux-aws", status = "not_affected", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-53360", "CVE-2026-99083"] },
+  { os = "ubuntu-18.04", package = "linux-aws", version = "4.15.0-1200.213", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-99999"] },
+  { os = "ubuntu-18.04", package = "linux-aws-5.4", status = "not_affected", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-53360", "CVE-2026-99083"] },
+  { os = "ubuntu-18.04", package = "linux-aws-5.4", version = "5.4.0-1169.180~18.04.1", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-99999"] },
+  { os = "ubuntu-18.04", package = "linux-hwe-5.4", status = "not_affected", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-53360", "CVE-2026-99083"] },
+  { os = "ubuntu-18.04", package = "linux-hwe-5.4", version = "5.4.0-247.267~18.04.1", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-99999"] },
+  { os = "ubuntu-18.04", package = "linux-kvm", status = "not_affected", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-53360", "CVE-2026-99083"] },
+  { os = "ubuntu-18.04", package = "linux-kvm", version = "4.15.0-1182.187", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-99999"] },
+  # ubuntu-20.04
+  { os = "ubuntu-20.04", package = "linux", status = "not_affected", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-53360", "CVE-2026-99083"] },
+  { os = "ubuntu-20.04", package = "linux", version = "5.4.0-247.267", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-99999"] },
+  { os = "ubuntu-20.04", package = "linux-aws", status = "not_affected", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-53360", "CVE-2026-99083"] },
+  { os = "ubuntu-20.04", package = "linux-aws", version = "5.4.0-1169.180", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-99999"] },
+  { os = "ubuntu-20.04", package = "linux-aws-5.15", status = "not_affected", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-53360"] },
+  { os = "ubuntu-20.04", package = "linux-aws-5.15", version = "5.15.0-1117.124~20.04.1", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-74580"] },
+  { os = "ubuntu-20.04", package = "linux-aws-5.15", version = "5.15.0-1121.128~20.04.1", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-89633", "CVE-2026-99083"] },
+  { os = "ubuntu-20.04", package = "linux-aws-5.15", version = "5.15.0-1120.127~20.04.1", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-99999"] },
+  { os = "ubuntu-20.04", package = "linux-hwe-5.15", status = "not_affected", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-53360"] },
+  { os = "ubuntu-20.04", package = "linux-hwe-5.15", version = "5.15.0-198.208~20.04.1", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-74580"] },
+  { os = "ubuntu-20.04", package = "linux-hwe-5.15", version = "5.15.0-204.214~20.04.1", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-89633", "CVE-2026-99083"] },
+  { os = "ubuntu-20.04", package = "linux-hwe-5.15", version = "5.15.0-203.213~20.04.1", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-99999"] },
+  { os = "ubuntu-20.04", package = "linux-kvm", status = "not_affected", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-53360", "CVE-2026-99083"] },
+  { os = "ubuntu-20.04", package = "linux-kvm", version = "5.4.0-1156.165", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-99999"] },
+  # ubuntu-22.04
+  { os = "ubuntu-22.04", package = "linux", status = "not_affected", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-53360"] },
+  { os = "ubuntu-22.04", package = "linux", version = "5.15.0-198.208", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-74580"] },
+  { os = "ubuntu-22.04", package = "linux", version = "5.15.0-204.214", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-89633", "CVE-2026-99083"] },
+  { os = "ubuntu-22.04", package = "linux", version = "5.15.0-203.213", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-99999"] },
+  { os = "ubuntu-22.04", package = "linux-aws", status = "not_affected", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-53360"] },
+  { os = "ubuntu-22.04", package = "linux-aws", version = "5.15.0-1117.124", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-74580"] },
+  { os = "ubuntu-22.04", package = "linux-aws", version = "5.15.0-1121.128", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-89633", "CVE-2026-99083"] },
+  { os = "ubuntu-22.04", package = "linux-aws", version = "5.15.0-1120.127", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-99999"] },
+  { os = "ubuntu-22.04", package = "linux-aws-6.8", status = "not_affected", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-53360"] },
+  { os = "ubuntu-22.04", package = "linux-aws-6.8", version = "6.8.0-1069.74~22.04.1", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-74580", "CVE-2026-89633", "CVE-2026-99999"] },
+  { os = "ubuntu-22.04", package = "linux-aws-6.8", version = "6.8.0-1070.76~22.04.1", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-99083"] },
+  { os = "ubuntu-22.04", package = "linux-hwe-6.8", status = "not_affected", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-53360"] },
+  { os = "ubuntu-22.04", package = "linux-hwe-6.8", version = "6.8.0-149.149~22.04.1", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-74580", "CVE-2026-89633", "CVE-2026-99999"] },
+  { os = "ubuntu-22.04", package = "linux-kvm", status = "not_affected", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-53360"] },
+  { os = "ubuntu-22.04", package = "linux-kvm", version = "5.15.0-1109.114", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-74580"] },
+  { os = "ubuntu-22.04", package = "linux-kvm", version = "5.15.0-1113.118", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-89633", "CVE-2026-99083"] },
+  { os = "ubuntu-22.04", package = "linux-kvm", version = "5.15.0-1112.117", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-99999"] },
+  # ubuntu-24.04
+  { os = "ubuntu-24.04", package = "linux", status = "not_affected", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-53360"] },
+  { os = "ubuntu-24.04", package = "linux", version = "6.8.0-149.149", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-74580", "CVE-2026-89633", "CVE-2026-99999"] },
+  { os = "ubuntu-24.04", package = "linux", version = "6.8.0-151.151", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-99083"] },
+  { os = "ubuntu-24.04", package = "linux-aws", status = "not_affected", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-53360"] },
+  { os = "ubuntu-24.04", package = "linux-aws", version = "6.8.0-1069.74", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-74580", "CVE-2026-89633", "CVE-2026-99999"] },
+  { os = "ubuntu-24.04", package = "linux-aws", version = "6.8.0-1070.76", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-99083"] },
+  { os = "ubuntu-24.04", package = "linux-aws-7.0", status = "not_affected", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-53360"] },
+  { os = "ubuntu-24.04", package = "linux-aws-7.0", version = "7.0.0-1017.18~24.04.1", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-74580", "CVE-2026-89633", "CVE-2026-99999"] },
+  { os = "ubuntu-24.04", package = "linux-hwe-7.0", version = "7.0.0-28.28~24.04.1", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-53360"] },
+  { os = "ubuntu-24.04", package = "linux-hwe-7.0", version = "7.0.0-42.42~24.04.1", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-74580", "CVE-2026-89633"] },
+  { os = "ubuntu-24.04", package = "linux-hwe-7.0", version = "7.0.0-44.44~24.04.1", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-99083"] },
+  { os = "ubuntu-24.04", package = "linux-hwe-7.0", version = "7.0.0-43.43~24.04.1", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-99999"] },
+  # ubuntu-26.04
+  { os = "ubuntu-26.04", package = "linux", version = "7.0.0-28.28", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-53360"] },
+  { os = "ubuntu-26.04", package = "linux", version = "7.0.0-42.42", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-74580", "CVE-2026-89633"] },
+  { os = "ubuntu-26.04", package = "linux", version = "7.0.0-44.44", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-99083"] },
+  { os = "ubuntu-26.04", package = "linux", version = "7.0.0-43.43", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-99999"] },
+  { os = "ubuntu-26.04", package = "linux-aws", version = "7.0.0-1009.9", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-53360"] },
+  { os = "ubuntu-26.04", package = "linux-aws", version = "7.0.0-1016.17", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-74580", "CVE-2026-89633"] },
+  { os = "ubuntu-26.04", package = "linux-aws", version = "7.0.0-1018.19", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-99083"] },
+  { os = "ubuntu-26.04", package = "linux-aws", version = "7.0.0-1017.18", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-99999"] },
+  # ubuntu-26.10
+  { os = "ubuntu-26.10", package = "linux", status = "not_affected", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-53360", "CVE-2026-74580", "CVE-2026-89633", "CVE-2026-99083"] },
+  { os = "ubuntu-26.10", package = "linux", version = "7.3.0-10.10", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-99999"] },
+  { os = "ubuntu-26.10", package = "linux-aws", status = "not_affected", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-53360", "CVE-2026-74580", "CVE-2026-89633", "CVE-2026-99083"] },
+  { os = "ubuntu-26.10", package = "linux-aws", version = "7.3.0-1004.4", kind = "deb", source = "Ubuntu", cves = ["CVE-2026-99999"] },
+  # debian-11
+  { os = "debian-11", package = "linux", status = "not_affected", kind = "deb", source = "Debian", cves = ["CVE-2026-53360"] },
+  # debian-12
+  { os = "debian-12", package = "linux", status = "not_affected", kind = "deb", source = "Debian", cves = ["CVE-2026-53360"] },
+  { os = "debian-12", package = "linux", version = "6.1.187-1", kind = "deb", source = "DLA-4777-1", cves = ["CVE-2026-74580"] },
+  { os = "debian-12", package = "linux", version = "6.1.192-1", kind = "deb", source = "DLA-4906-1", cves = ["CVE-2026-89633", "CVE-2026-99083"] },
+  { os = "debian-12", package = "linux", version = "6.1.190-1", kind = "deb", source = "DLA-4841-1", cves = ["CVE-2026-99999"] },
+  { os = "debian-12", package = "linux-6.12", version = "6.12.107-1~deb12u1", kind = "deb", source = "DLA-4788-1", cves = ["CVE-2026-74580"] },
+  { os = "debian-12", package = "linux-6.12", version = "6.12.113-1~deb12u1", kind = "deb", source = "DLA-4850-1", cves = ["CVE-2026-89633", "CVE-2026-99999"] },
+  { os = "debian-12", package = "linux-6.12", version = "6.12.115-2~deb12u1", kind = "deb", source = "DLA-4904-1", cves = ["CVE-2026-99083"] },
+  # debian-13
+  { os = "debian-13", package = "linux", version = "6.12.94-1", kind = "deb", source = "Debian", cves = ["CVE-2026-53360"] },
+  { os = "debian-13", package = "linux", version = "6.12.105-1", kind = "deb", source = "DSA-6466-1", cves = ["CVE-2026-74580"] },
+  { os = "debian-13", package = "linux", version = "6.12.113-1", kind = "deb", source = "DSA-6568-1", cves = ["CVE-2026-89633", "CVE-2026-99999"] },
+  { os = "debian-13", package = "linux", version = "6.12.115-2", kind = "deb", source = "DSA-6602-1", cves = ["CVE-2026-99083"] },
+]
+
+[software.linux-kernel.flag_notes]
+cifs = "SMB 클라이언트 마운트 있음"
+kvm = "KVM 가상 머신 실행 중(/dev/kvm 사용)"
+tun = "TUN/TAP 장치 사용 중(VM 네트워크, VPN 등)"
+ksmbd_mod = "ksmbd 모듈 로드됨"
+vhost_mod = "vhost 모듈 로드됨"
+
+# ---------------- 보고서 판정 기준 시트용
+[[products]]
+name = "Linux 커널 (IPv4, SMB, ksmbd, vhost, KVM SEV-SNP)"
+versions = "CVE별 영향 범위와 수정 버전은 CVE 시트 참고. 공통 최신 수정: 5.10.273, 5.15.224, 6.1.191, 6.6.160, 6.12.114, 6.18.58, 7.2.12, 7.3"
+max_cvss = 9.8
+note = "CVE-2026-99999는 모든 서버, 나머지는 해당 기능을 쓰는 서버만 해당"
+
+# ---------------- 판정에 쓰는 CVE
+[[cves]]
+id = "CVE-2026-53360"
+product = "Linux 커널"
+component = "KVM AMD SEV-SNP (arch/x86/kvm/svm/sev.c)"
+cvss = 8.8
+remote_unauth = false
+title = "KVM: SEV: Require in-GHCB scratch area if GHCB v2+ is in use"
+versions = "6.10 이상 (수정 6.12.93, 6.18.35, 7.0.12, 7.1)"
+sw = ["linux-kernel"]
+range = ["6.10", "7.0.11"]
+fixed = ["6.12.93", "6.18.35", "7.0.12"]
+cond = ["sev_snp"]
+condition = "KVM 호스트에서 AMD SEV-SNP 사용 설정(악성 SNP 게스트가 호스트 공격)"
+
+[[cves]]
+id = "CVE-2026-74580"
+product = "Linux 커널"
+component = "vhost (drivers/vhost/vhost.c)"
+cvss = 8.8
+remote_unauth = false
+title = "vhost: reset the vring metadata cache on vring reconfiguration"
+versions = "4.11 이상 (수정 5.10.265, 5.15.216, 6.1.183, 6.6.152, 6.12.104, 6.18.45, 7.1.9, 7.2)"
+sw = ["linux-kernel"]
+range = ["4.11", "7.1.8"]
+fixed = ["5.10.265", "5.15.216", "6.1.183", "6.6.152", "6.12.104", "6.18.45", "7.1.9"]
+cond = ["vhost"]
+condition = "vhost 장치(/dev/vhost-net, /dev/vhost-vsock)를 쓰는 VM 호스트"
+
+[[cves]]
+id = "CVE-2026-89633"
+product = "Linux 커널"
+component = "SMB 클라이언트 SMB1 (fs/smb/client/smb1transport.c)"
+cvss = 9.8
+remote_unauth = true
+title = "smb: client: fix OOB read/write from unvalidated DataOffset in coalesce_t2()"
+versions = "2.6.12 이상 (수정 5.10.273, 5.15.224, 6.1.191, 6.6.160, 6.12.113, 6.18.51, 7.2.4, 7.3)"
+sw = ["linux-kernel"]
+range = ["2.6.12", "7.2.3"]
+fixed = ["5.10.273", "5.15.224", "6.1.191", "6.6.160", "6.12.113", "6.18.51", "7.2.4"]
+cond = ["smb1"]
+condition = "SMB1(vers=1.0)으로 마운트한 cifs 공유가 있음(악성 SMB 서버나 중간자가 공격)"
+
+[[cves]]
+id = "CVE-2026-99083"
+product = "Linux 커널"
+component = "ksmbd 커널 SMB 서버 (fs/smb/server/smb2pdu.c)"
+cvss = 8.8
+remote_unauth = false
+title = "ksmbd: fix heap out-of-bounds write in krb5_authenticate()"
+versions = "5.15.145-5.15.223, 6.1.40-6.1.190, 6.4.5 이상 (수정 6.6.160, 6.12.114, 6.18.58, 7.2.12, 7.3)"
+sw = ["linux-kernel"]
+range = ["5.15.145", "7.2.11"]
+ranges = [["5.15.145", "5.15.223"], ["6.1.40", "6.1.190"], ["6.4.5", "7.2.11"]]
+fixed = ["5.15.224", "6.1.191", "6.6.160", "6.12.114", "6.18.58", "7.2.12"]
+cond = ["ksmbd"]
+condition = "커널 SMB 서버(ksmbd) 동작 중(Kerberos 계정이 있는 접속자가 공격)"
+
+[[cves]]
+id = "CVE-2026-99999"
+product = "Linux 커널"
+component = "IPv4 체크섬 처리 (net/ipv4/ip_output.c 등)"
+cvss = 9.3
+remote_unauth = false
+title = "ipv4: validate checksum_start before completing checksum"
+versions = "2.6.27 이상 (수정 5.10.272, 5.15.223, 6.1.190, 6.6.159, 6.12.113, 6.18.57, 7.2.11, 7.3)"
+sw = ["linux-kernel"]
+range = ["2.6.27", "7.2.10"]
+fixed = ["5.10.272", "5.15.223", "6.1.190", "6.6.159", "6.12.113", "6.18.57", "7.2.11"]
+condition = "조건 없음(로컬 공격자 또는 신뢰할 수 없는 게스트 VM이 잘못된 체크섬 메타데이터의 패킷을 보냄)"
