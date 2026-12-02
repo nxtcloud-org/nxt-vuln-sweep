@@ -1,6 +1,6 @@
 #!/bin/bash
 # nxt-vuln-sweep 호스트 수집기 (Linux). 공지와 무관하게 Java, MySQL, Oracle 계열, nginx 계열, PostgreSQL, Apache httpd, Node.js 앱 패키지(mongodb, vite)의 설치/실행 정보와
-# 실행 중인 커널(패키지, NFS 서버 사용 여부)을 모은다.
+# 실행 중인 커널(패키지, NFS 서버, SMB 클라이언트와 서버, vhost, KVM SEV-SNP 사용 여부)을 모은다.
 # 출력 형식은 _core/COLLECTORS.md 참고. 탐지 대상을 늘릴 때는 FIND 패턴과 README를 함께 고친다.
 # 읽기 전용: 패키지 목록, 파일, /proc 조회와 버전 출력(java -version 등)만 하고 아무것도 설치하거나 바꾸지 않는다.
 # nginx 바이너리는 실행하지 않고(nginx -t, -T는 로그 파일과 임시 디렉터리를 만들 수 있음) 내장 문자열만 읽는다.
@@ -181,7 +181,7 @@ proc_loc() {   # $1 /proc/<pid> -> host 또는 <런타임>:<컨테이너 ID 12�
 
 # ---- META
 . /etc/os-release 2>/dev/null
-o META collector "scan_linux.sh 2026.12.1"
+o META collector "scan_linux.sh 2026.12.2"
 o META host "$(hostname)"
 o META os "${PRETTY_NAME:-unknown}"
 o META os_id "${ID:-unknown}-${VERSION_ID:-}"
@@ -191,7 +191,7 @@ o META avx512vbmi "$(grep -qw avx512vbmi /proc/cpuinfo && echo yes || echo no)"
 # SCTP 커널 모듈 상태 (참고 정보): 로드 여부, 커널 내장 여부, modprobe 차단 설정 여부
 o META sctp "loaded=$(grep -qw '^sctp' /proc/modules 2>/dev/null && echo 1 || echo 0) builtin=$(grep -qs '/sctp\.ko' "/lib/modules/$(uname -r)/modules.builtin" && echo 1 || echo 0) blocked=$(grep -rqsE '^[[:space:]]*(install[[:space:]]+sctp[[:space:]]+/(usr/)?bin/(false|true)|blacklist[[:space:]]+sctp)([[:space:]]|$)' /etc/modprobe.d /lib/modprobe.d /usr/lib/modprobe.d /run/modprobe.d && echo 1 || echo 0)"
 
-# ---- SW 커널: 실행 중인 커널(uname -r)과 그 패키지, 같은 패키지의 설치된 버전, NFS 서버(nfsd) 사용 여부
+# ---- SW 커널: 실행 중인 커널(uname -r)과 그 패키지, 같은 패키지의 설치된 버전, NFS 서버(nfsd)와 SMB, 가상화 하위 시스템 사용 여부
 # 패키지 조회(rpm -qa, dpkg-query)와 /proc, /etc 읽기만 한다. /etc/exports는 공유 항목이 있는지만 보고 내용은 출력하지 않는다
 # 패키지 이름: rpm은 -core, -64k, -debug 접미어를 뗀 이름(kernel, kernel-rt, kernel-uek, kernel6.12),
 #              dpkg는 Source에서 -signed와 아키텍처 접미어를 뗀 이름(linux, linux-aws, linux-aws-5.15). 배포판 공지의 소스 패키지 이름과 같다
@@ -218,7 +218,23 @@ nm=0; grep -qs '^nfsd ' /proc/modules && nm=1
 l2049=$(cat /proc/net/tcp /proc/net/tcp6 2>/dev/null | awk '$4 == "0A" && $2 ~ /:0801$/ {f = 1} END {print f + 0}')
 ex=0; grep -qsvE '^[[:space:]]*(#|$)' /etc/exports /etc/exports.d/*.exports && ex=1
 be=""; if command -v systemctl >/dev/null 2>&1; then case "$(timeout 10 systemctl is-enabled nfs-server.service 2>/dev/null)" in enabled*) be=1 ;; *) be=0 ;; esac; fi
-o SW linux-kernel host "/boot/vmlinuz-$kr" "$kr" running "" "$kpkg" "nfsd=$nfsd${v41:+ nfs4_1=$v41} nfsd_mod=$nm listen2049=$l2049 exports=$ex${be:+ boot_enabled=$be}${kinst:+ installed=$kinst}"
+# 커널 하위 시스템 사용 여부 (공지의 사용 조건). 마운트 목록, 모듈 목록, 커널 스레드 이름, 프로세스가 연 장치 파일 링크, sysfs만 읽는다
+#   cifs, smb1: SMB 클라이언트 마운트와 SMB1(vers=1.0) 마운트. 이 수집기의 마운트 네임스페이스 기준
+#   ksmbd: 커널 SMB 서버 수신 스레드(ksmbd-<인터페이스>) 동작. ksmbd_mod: 모듈 로드
+#   vhost: /dev/vhost-net, /dev/vhost-vsock을 연 프로세스 있음. vhost_mod: vhost 모듈 로드
+#   kvm: /dev/kvm을 연 프로세스 있음(VM 실행 중). sev_snp: kvm_amd의 SEV-SNP 사용 설정
+#   tun: /dev/net/tun을 연 프로세스 있음(VM의 TAP 장치, VPN 등)
+kcm=$(awk '$3 == "cifs" || $3 == "smb3" { c = 1; if (("," $4 ",") ~ /,vers=1\.0,/) s = 1 } END { print c + 0, s + 0 }' /proc/mounts 2>/dev/null)
+kcifs=0; ksmb1=0; case "$kcm" in [01]" "[01]) kcifs=${kcm% *}; ksmb1=${kcm#* } ;; esac
+kksmbd=0; grep -qsE '^ksmbd-' /proc/[0-9]*/comm && kksmbd=1
+kksmod=0; grep -qs '^ksmbd ' /proc/modules && kksmod=1
+kvhmod=0; grep -qs '^vhost ' /proc/modules && kvhmod=1
+kdevs=" $(timeout 30 find /proc/[0-9]*/fd -maxdepth 1 \( -lname /dev/net/tun -o -lname '/dev/vhost-*' -o -lname /dev/kvm \) -printf '%l\n' 2>/dev/null | sort -u | tr '\n' ' ')"
+kvhost=0; case "$kdevs" in *" /dev/vhost-"*) kvhost=1 ;; esac
+kkvm=0; case "$kdevs" in *" /dev/kvm "*) kkvm=1 ;; esac
+ktun=0; case "$kdevs" in *" /dev/net/tun "*) ktun=1 ;; esac
+ksnp=0; case "$(cat /sys/module/kvm_amd/parameters/sev_snp 2>/dev/null)" in Y|y|1) ksnp=1 ;; esac
+o SW linux-kernel host "/boot/vmlinuz-$kr" "$kr" running "" "$kpkg" "nfsd=$nfsd${v41:+ nfs4_1=$v41} nfsd_mod=$nm listen2049=$l2049 exports=$ex${be:+ boot_enabled=$be} cifs=$kcifs smb1=$ksmb1 ksmbd=$kksmbd ksmbd_mod=$kksmod vhost=$kvhost vhost_mod=$kvhmod kvm=$kkvm sev_snp=$ksnp tun=$ktun${kinst:+ installed=$kinst}"
 
 # ---- PKG: 패키지 관리자로 설치된 Java, MySQL, Oracle 계열, nginx 계열, PostgreSQL, Apache httpd, Node.js
 {

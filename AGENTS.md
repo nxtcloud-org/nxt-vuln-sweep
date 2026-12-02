@@ -76,7 +76,7 @@
      - 점검 절차, 단계별 추가 확인, 판정 검토 포인트, 보고 문안 가이드, 기준표 갱신 방법(원문 읽는 법), 하지 말 것
      - 같은 벤더의 이전 폴더 AGENTS.md를 출발점으로 쓰면 원문 추출 방법 같은 내용을 다시 쓰지 않아도 됩니다.
 5. 수집기가 대상 제품을 잡는지 확인합니다.
-   - 현재 수집 대상: Java(JDK/JRE, 컨테이너 포함), MySQL/MariaDB, Oracle Home(DB, Client, WebLogic/FMW), 파일(weblogic.jar, helidon-*.jar, ords.war, VBoxManage), nginx 계열(nginx, OpenResty, Angie, NGINX Plus 바이너리와 설정의 지시어 사용 여부, 컨테이너 포함), 범용 SW 레코드(PostgreSQL 서버와 클라이언트 도구, Apache httpd와 로드된 모듈, Node.js 앱의 mongodb, vite, vite-plus 패키지와 vite dev server 노출 여부, 실행 중인 Linux 커널과 그 패키지, NFS 서버(nfsd) 동작 여부)
+   - 현재 수집 대상: Java(JDK/JRE, 컨테이너 포함), MySQL/MariaDB, Oracle Home(DB, Client, WebLogic/FMW), 파일(weblogic.jar, helidon-*.jar, ords.war, VBoxManage), nginx 계열(nginx, OpenResty, Angie, NGINX Plus 바이너리와 설정의 지시어 사용 여부, 컨테이너 포함), 범용 SW 레코드(PostgreSQL 서버와 클라이언트 도구, Apache httpd와 로드된 모듈, Node.js 앱의 mongodb, vite, vite-plus 패키지와 vite dev server 노출 여부, 실행 중인 Linux 커널과 그 패키지, NFS 서버(nfsd), SMB 클라이언트 SMB1 마운트와 커널 SMB 서버(ksmbd), vhost, KVM SEV-SNP, TUN 사용 여부)
    - 그 밖의 제품(OpenSSL, Log4j 등)은 수집기와 판정기를 확장해야 합니다. 절차는 `_core/COLLECTORS.md` 끝부분에 있습니다.
    - criteria.toml에 제품 섹션이 없는 제품은 판정하지 않고 보고서에도 넣지 않습니다. 이번 공지와 무관한 섹션은 지웁니다.
    - 판정기는 `_core/vsweep/products.py`에 함수를 만들고, `_core/vsweep/judge.py`에서 레코드 종류별로 호출합니다.
@@ -238,6 +238,8 @@ _core/sweep export $C $V
 | Ubuntu, Debian 커널 패키지 이름은 ABI마다 바뀜(`linux-image-5.15.0-1084-aws`) | 패키지의 Source에서 `-signed`와 아키텍처 접미어를 뗀 소스 패키지 이름(`linux-aws-5.15`, `linux`)으로 배포판 공지와 대조. `distro_fixed`의 package에 이 이름을 씀 |
 | 같은 패키지 이름에 커널 계열이 여럿(Amazon Linux 2의 kernel 4.14, 5.4, 5.10, 5.15) | ALAS 공지가 계열별로 따로 나옴(ALAS2KERNEL-5.10 등). `distro_fixed`에 `branch`를 적어 계열별로 대조 |
 | 커널 버전 문자열의 배포판 차이 | RHEL, Ubuntu는 업스트림 버전 번호가 그대로(5.14.0, 5.15.0)라 배포판 공지로만 판단. Amazon Linux, Debian은 stable 버전을 따라가므로 버전 번호가 업스트림 수정 버전 이상이면 범위 밖 |
+| RHEL 한 주 버전 안에 커널 스트림이 여럿(RHEL 9의 5.14.0-687.x.el9_8과 5.14.0-741.x.el9_9) | Red Hat 수정 패키지가 스트림마다 따로 나옴. `distro_fixed`에 `branch`(예: `5.14.0-687`)를 적은 항목을 먼저 두고, 마지막에 가장 높은 수정 버전을 `branch` 없이 둠(다른 스트림은 그 버전으로 올려야 함) |
+| 커널 CVE의 영향 시작 버전이 계열마다 다름(수정이 stable 계열로 백포트되면서 버그도 함께 들어감. 예: 5.15.145, 6.1.40, 6.4.5부터) | `[[cves]]`에 `ranges`로 계열별 영향 구간을 적음. 배포판 패키지는 하한을 보지 않고 배포판 공지로 판단 |
 
 ## 커밋 전 검사
 

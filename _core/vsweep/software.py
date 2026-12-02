@@ -24,6 +24,8 @@
   [[cves]] 에 판정용 키
     sw = ["postgresql"]      이 CVE가 해당하는 제품 키
     range = ["0", "18.6"]    영향 범위(포함). fixed = ["18.7", "17.12"] 같은 계열에서 이 버전 이상이면 수정
+    ranges = [["5.15.145", "5.15.223"], ["6.1.40", "6.1.190"]]  (선택) 계열마다 시작 버전이 다를 때 영향 구간 목록(포함).
+                             range 안이면서 이 중 한 구간에 들어야 영향. 배포판 패키지(distro_backport)는 range처럼 하한을 보지 않는다
     cond = ["mod_http2", "h2"]  사용 조건 플래그(모두 1이어야 해당). 없으면 조건 없음
     condition                보고서에 쓰는 조건 설명
 
@@ -62,6 +64,8 @@ def branch_of(v, parts):
 def in_range(v, cve, parts, ignore_lo=False):
     lo, hi = (vtuple(x, 3) for x in cve["range"])
     if v > hi or (not ignore_lo and v < lo):
+        return False
+    if not ignore_lo and cve.get("ranges") and not any(vtuple(a, 3) <= v <= vtuple(b, 3) for a, b in cve["ranges"]):
         return False
     return not any(branch_of(v, parts) == branch_of(vtuple(fx, 3), parts) and v >= vtuple(fx, 3) for fx in cve.get("fixed", []))
 
