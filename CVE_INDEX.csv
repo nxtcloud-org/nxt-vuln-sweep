@@ -6,10 +6,13 @@ CVE-2026-14661,2026-11-12_postgresql_18-7,PostgreSQL,contrib module,8.1,N,,"18, 
 CVE-2026-16237,2026-11-12_postgresql_18-7,PostgreSQL,core server,5.4,N,,"18, 17, 16, 15, 14 계열 (수정 18.7, 17.12, 16.16, 15.20, 14.25)"
 CVE-2026-16240,2026-11-12_postgresql_18-7,PostgreSQL,client (pg_basebackup),3.7,Y,,"18, 17, 16, 15, 14 계열 (수정 18.7, 17.12, 16.16, 15.20, 14.25)"
 CVE-2026-18447,2026-11-12_postgresql_18-7,PostgreSQL,core server,8.8,N,,"18, 17, 16, 15, 14 계열 (수정 18.7, 17.12, 16.16, 15.20, 14.25)"
+CVE-2026-53360,2026-12-02_linux_kisa-72338,Linux 커널,KVM AMD SEV-SNP (arch/x86/kvm/svm/sev.c),8.8,N,,"6.10 이상 (수정 6.12.93, 6.18.35, 7.0.12, 7.1)"
 CVE-2026-64607,2026-11-17_oracle_cspunov2026,Oracle Database Server,RDBMS (Apache HttpClient),4.3,Y,,"19.3-19.33, 21.3-21.24, 23.4.0-23.26.4"
 CVE-2026-72897,2026-11-17_oracle_cspunov2026,Oracle Database Server,RDBMS (OpenSSL),7.5,Y,,"19.32-19.33, 23.4.0-23.26.4"
+CVE-2026-74580,2026-12-02_linux_kisa-72338,Linux 커널,vhost (drivers/vhost/vhost.c),8.8,N,,"4.11 이상 (수정 5.10.265, 5.15.216, 6.1.183, 6.6.152, 6.12.104, 6.18.45, 7.1.9, 7.2)"
 CVE-2026-86144,2026-11-17_oracle_cspunov2026,"Oracle Java SE, Oracle JavaFX",JavaFX (libxml2),7.5,Y,client,"8u511b33; JavaFX 21.0.13, 25.0.5, 27.0.1"
 CVE-2026-89425,2026-11-17_oracle_cspunov2026,Oracle Database Server,Fleet Patching and Provisioning (jackson-core),6.5,N,,"19.3-19.33, 21.3-21.24, 23.4.0-23.26.4"
+CVE-2026-89633,2026-12-02_linux_kisa-72338,Linux 커널,SMB 클라이언트 SMB1 (fs/smb/client/smb1transport.c),9.8,Y,,"2.6.12 이상 (수정 5.10.273, 5.15.224, 6.1.191, 6.6.160, 6.12.113, 6.18.51, 7.2.4, 7.3)"
 CVE-2026-91403,2026-11-17_oracle_cspunov2026,Oracle Middleware Common Libraries and Tools,Thirdparty Patch (Certifi),7.4,Y,,14.1.2.0.0
 CVE-2026-91416,2026-11-17_oracle_cspunov2026,Oracle WebLogic Server,Core,5.9,N,,12.2.1.4.0
 CVE-2026-91456,2026-11-17_oracle_cspunov2026,Oracle WebLogic Server,Core,9.8,Y,,"12.2.1.4.0, 14.1.1.0.0, 14.1.2.0.0, 15.1.1.0.0"
@@ -23,7 +26,9 @@ CVE-2026-91570,2026-11-17_oracle_cspunov2026,Oracle WebLogic Server,TopLink Inte
 CVE-2026-91583,2026-11-17_oracle_cspunov2026,Oracle WebLogic Server,TopLink Integration,9.8,Y,,"12.2.1.4.0, 14.1.1.0.0, 14.1.2.0.0, 15.1.1.0.0"
 CVE-2026-91585,2026-11-17_oracle_cspunov2026,Oracle WebLogic Server,TopLink Integration,9.8,Y,,"12.2.1.4.0, 14.1.1.0.0, 14.1.2.0.0, 15.1.1.0.0"
 CVE-2026-92392,2026-11-17_oracle_cspunov2026,"MySQL Server, MySQL Cluster",Server: Packaging (curl),8.1,Y,,"Server 8.4.0-8.4.13, 9.7.0-9.7.4, 26.10; Cluster 8.0.0-8.0.50, 8.4.0-8.4.13, 9.7.0-9.7.4, 26.10"
+CVE-2026-99083,2026-12-02_linux_kisa-72338,Linux 커널,ksmbd 커널 SMB 서버 (fs/smb/server/smb2pdu.c),8.8,N,,"5.15.145-5.15.223, 6.1.40-6.1.190, 6.4.5 이상 (수정 6.6.160, 6.12.114, 6.18.58, 7.2.12, 7.3)"
 CVE-2026-99362,CVE-2026-99362,Linux 커널,nfsd (fs/nfsd/nfs4state.c),9.8,Y,server,"3.16 이상 (수정 5.10.275, 5.15.226, 6.1.193, 6.6.163, 6.12.117, 6.18.61, 7.3.2, 7.4-rc1)"
+CVE-2026-99999,2026-12-02_linux_kisa-72338,Linux 커널,IPv4 체크섬 처리 (net/ipv4/ip_output.c 등),9.3,N,,"2.6.27 이상 (수정 5.10.272, 5.15.223, 6.1.190, 6.6.159, 6.12.113, 6.18.57, 7.2.11, 7.3)"
 CVE-2026-106023,2026-11-11_apache_httpd-2-4-71,Apache HTTP Server,mod_md,7.5,Y,,2.4.30-2.4.70 (수정 2.4.71)
 CVE-2026-109163,2026-11-11_apache_httpd-2-4-71,Apache HTTP Server,mod_vhost_alias,5.9,Y,,2.4.69-2.4.70 (수정 2.4.71)
 CVE-2026-113425,2026-11-18_nginx_1-31-9,nginx,ngx_mail_proxy_module,8.1,Y,,"0.5.33-1.31.8 (수정 1.31.9, 1.30.7)"
